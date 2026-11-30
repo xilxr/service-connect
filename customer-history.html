@@ -116,30 +116,114 @@ function hasValidBusinessSession() {
 
 async function loadCustomerHistory(){
 
-const container=
-document.getElementById("historyContainer");
+  /* Validate business session */
 
-container.innerHTML="Loading...";
+  if (!hasValidBusinessSession()) {
 
-try{
+    window.location.replace("business-login_v2.html");
 
-const res=
-await fetch(API+"/customer-history/"+businessId);
+    return;
 
-const data=
-await res.json();
+  }
 
-await fetch(
+  const token = getBusinessAuthToken();
 
-API + "/customer-history/" + businessId + "/viewed",
+  const container =
+    document.getElementById("historyContainer");
 
-{
+  if (!container) return;
 
-method:"POST"
+  container.textContent = "Loading...";
 
-}
+  try {
 
-);
+    /* Retrieve authenticated customer history */
+
+    const res = await fetch(
+
+      API + "/customer-history/" +
+      encodeURIComponent(businessId),
+
+      {
+
+        method: "GET",
+
+        headers: {
+
+          "Authorization": "Bearer " + token
+
+        }
+
+      }
+
+    );
+
+    /* Prevent outdated session responses */
+
+    if (
+
+      !hasValidBusinessSession() ||
+
+      getBusinessAuthToken() !== token
+
+    ) {
+
+      return;
+
+    }
+
+    /* Handle expired or invalid authentication */
+
+    if (res.status === 401) {
+
+      window.location.replace("business-login_v2.html");
+
+      return;
+
+    }
+
+    /* Handle unauthorized access */
+
+    if (res.status === 403) {
+
+      container.textContent =
+        "You are not authorized to access this customer history.";
+
+      return;
+
+    }
+
+    /* Validate HTTP response */
+
+    if (!res.ok) {
+
+      throw new Error("Unable to load customer history.");
+
+    }
+
+    const data = await res.json();
+
+    /* Recheck business session */
+
+    if (
+
+      !hasValidBusinessSession() ||
+
+      getBusinessAuthToken() !== token
+
+    ) {
+
+      return;
+
+    }
+
+    /* Validate customer history response */
+
+    if (!Array.isArray(data)) {
+
+      throw new Error("Invalid customer history response.");
+
+    }
 
 if(!data || data.length===0){
 
