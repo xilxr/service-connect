@@ -2815,62 +2815,289 @@ encodeURIComponent(message),
 
 }
 
+/* =========================================
+   SECURE BUSINESS PROFILE UPDATE
+========================================= */
 
-/* ==========================
-UPDATE PROFILE
-========================== */
+let isUpdatingProfile = false;
 
 async function updateProfile(){
 
-  const profilePicture =
-    document.getElementById("profilePicture").value.trim();
+  /* Validate business session */
 
-  const shortBio =
-    document.getElementById("shortBio").value.trim();
+  if (!hasValidBusinessSession()) {
 
-  try{
-
-    const res = await fetch(
-      API + "/business/updateProfile",
-      {
-        method: "POST",
-
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer " + getBusinessAuthToken()
-        },
-
-        body: JSON.stringify({
-          id: businessId,
-          profilePicture,
-          shortBio
-        })
-      }
+    window.location.replace(
+      "business-login_v2.html"
     );
 
-    const data = await res.json();
+    return;
 
-    if(!res.ok || data.error){
+  }
 
-      alert(data.error || "Profile update failed.");
+  /* Prevent duplicate submissions */
+
+  if (isUpdatingProfile) return;
+
+  const token = getBusinessAuthToken();
+
+  const pictureInput =
+    document.getElementById("profilePicture");
+
+  const bioInput =
+    document.getElementById("shortBio");
+
+  if (!pictureInput || !bioInput) {
+
+    alert("Profile form is unavailable.");
+
+    return;
+
+  }
+
+  const profilePicture =
+    pictureInput.value.trim();
+
+  const shortBio =
+    bioInput.value.trim();
+
+  /* Validate profile picture length */
+
+  if (profilePicture.length > 2048) {
+
+    alert("Profile picture URL is too long.");
+
+    return;
+
+  }
+
+  /* Validate profile picture URL */
+
+  if (profilePicture !== "") {
+
+    try {
+
+      const imageUrl = new URL(profilePicture);
+
+      if (
+
+        imageUrl.protocol !== "https:" &&
+
+        imageUrl.protocol !== "http:"
+
+      ) {
+
+        throw new Error("Invalid image URL.");
+
+      }
+
+    } catch (error) {
+
+      alert("Please enter a valid HTTP or HTTPS image URL.");
 
       return;
 
     }
 
-    alert(data.message || "Profile updated successfully.");
+  }
 
-    loadBusiness();
+  /* Validate short bio length */
 
-  }catch(err){
+  if (shortBio.length > 1000) {
 
-    console.error("PROFILE UPDATE ERROR:", err);
+    alert("Your short bio cannot exceed 1000 characters.");
 
-    alert("Profile update failed. Please try again.");
+    return;
+
+  }
+
+  const saveButton =
+    document.querySelector(
+      'button[onclick="updateProfile()"]'
+    );
+
+  isUpdatingProfile = true;
+
+  if (saveButton) {
+
+    saveButton.disabled = true;
+
+    saveButton.textContent = "Saving Profile...";
+
+  }
+
+  try {
+
+    /* Send authenticated profile update */
+
+    const res = await fetch(
+
+      API + "/business/updateProfile",
+
+      {
+
+        method: "POST",
+
+        headers: {
+
+          "Content-Type": "application/json",
+
+          "Authorization": "Bearer " + token
+
+        },
+
+        body: JSON.stringify({
+
+          id: businessId,
+
+          profilePicture,
+
+          shortBio
+
+        })
+
+      }
+
+    );
+
+    /* Prevent outdated session responses */
+
+    if (
+
+      !hasValidBusinessSession() ||
+
+      getBusinessAuthToken() !== token
+
+    ) {
+
+      return;
+
+    }
+
+    /* Handle expired authentication */
+
+    if (res.status === 401) {
+
+      window.location.replace(
+        "business-login_v2.html"
+      );
+
+      return;
+
+    }
+
+    /* Handle unauthorized access */
+
+    if (res.status === 403) {
+
+      alert("You are not authorized to update this profile.");
+
+      return;
+
+    }
+
+    const data = await res.json();
+
+    /* Recheck current session */
+
+    if (
+
+      !hasValidBusinessSession() ||
+
+      getBusinessAuthToken() !== token
+
+    ) {
+
+      return;
+
+    }
+
+    /* Validate HTTP response */
+
+    if (!res.ok || !data || data.error) {
+
+      alert(
+
+        data && typeof data.error === "string"
+
+          ? data.error
+
+          : "Profile update failed."
+
+      );
+
+      return;
+
+    }
+
+    /* Validate updated business response */
+
+    if (
+
+      !data.business ||
+
+      typeof data.business._id !== "string" ||
+
+      data.business._id.toLowerCase() !==
+      businessId.toLowerCase() ||
+
+      data.message !== "Profile updated ✔"
+
+    ) {
+
+      throw new Error(
+        "Invalid profile update response."
+      );
+
+    }
+
+    alert("Profile updated successfully ✔");
+
+    /* Reload updated business profile */
+
+    await loadBusiness();
+
+  } catch (err) {
+
+    console.error(
+
+      "PROFILE UPDATE ERROR:",
+
+      err
+
+    );
+
+    if (
+
+      hasValidBusinessSession() &&
+
+      getBusinessAuthToken() === token
+
+    ) {
+
+      alert(
+        "Unable to confirm profile update. Please refresh and try again."
+      );
+
+    }
+
+  } finally {
+
+    isUpdatingProfile = false;
+
+    if (saveButton) {
+
+      saveButton.disabled = false;
+
+      saveButton.textContent =
+        "Save Profile Changes";
+
+    }
 
   }
 
 }
+
 
 /* ==========================
 LOGOUT
