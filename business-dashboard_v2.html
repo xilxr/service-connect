@@ -1244,14 +1244,39 @@ function escapeHTML(value) {
 
 }
 
-/* ==========================
-LOGIN CHECK
-========================== */
+/* =========================================
+   BUSINESS SESSION VALIDATION
+========================================= */
 
-if (!businessId || !getBusinessAuthToken()) {
-  window.location.replace("business-login_v2.html");
+function hasValidBusinessSession() {
+
+  const token = getBusinessAuthToken();
+
+  return (
+
+    typeof businessId === "string" &&
+
+    /^[a-f0-9]{24}$/i.test(businessId) &&
+
+    localStorage.getItem("businessId") === businessId &&
+
+    token.trim().length > 0
+
+  );
+
 }
 
+/* Validate initial business session */
+
+if (!hasValidBusinessSession()) {
+
+  window.location.replace(
+
+    "business-login_v2.html"
+
+  );
+
+}
 
 /* ==========================
 MENU
@@ -1338,32 +1363,142 @@ LOAD BUSINESS
 
 async function loadBusiness(){
 
-try{
+  /* Validate current business session */
 
-const res = await fetch(
-  API + "/business/" + encodeURIComponent(businessId),
-  {
-    headers: {
-      "Authorization": "Bearer " + getBusinessAuthToken()
-    }
+  if (!hasValidBusinessSession()) {
+
+    window.location.replace(
+
+      "business-login_v2.html"
+
+    );
+
+    return;
+
   }
-);
 
-const business =
-await res.json();
+  const token = getBusinessAuthToken();
 
+  try {
 
-if(business.error){
+    /* Retrieve authenticated business profile */
 
-alert(business.error);
+    const res = await fetch(
 
-window.location.href =
-"business-login_v2.html";
+      API + "/business/" +
+      encodeURIComponent(businessId),
 
-return;
+      {
 
-}
+        method: "GET",
 
+        headers: {
+
+          "Authorization": "Bearer " + token
+
+        }
+
+      }
+
+    );
+
+    /* Prevent outdated session responses */
+
+    if (
+
+      !hasValidBusinessSession() ||
+
+      getBusinessAuthToken() !== token
+
+    ) {
+
+      return;
+
+    }
+
+    /* Handle expired or invalid authentication */
+
+    if (res.status === 401) {
+
+      window.location.replace(
+
+        "business-login_v2.html"
+
+      );
+
+      return;
+
+    }
+
+    /* Handle unauthorized profile access */
+
+    if (res.status === 403) {
+
+      document.getElementById(
+        "dashboard"
+      ).textContent =
+        "You are not authorized to access this business profile.";
+
+      return;
+
+    }
+
+    /* Validate HTTP response */
+
+    if (!res.ok) {
+
+      throw new Error(
+
+        "Unable to load business profile."
+
+      );
+
+    }
+
+    const business = await res.json();
+
+    /* Recheck current business session */
+
+    if (
+
+      !hasValidBusinessSession() ||
+
+      getBusinessAuthToken() !== token
+
+    ) {
+
+      return;
+
+    }
+
+    /* Validate business profile response */
+
+    if (
+
+      !business ||
+
+      typeof business !== "object" ||
+
+      Array.isArray(business) ||
+
+      business.error ||
+
+      typeof business._id !== "string" ||
+
+      !/^[a-f0-9]{24}$/i.test(business._id) ||
+
+      business._id.toLowerCase() !==
+      businessId.toLowerCase()
+
+    ) {
+
+      throw new Error(
+
+        "Invalid business profile response."
+
+      );
+
+    }
 
 const defaultPhoto =
   "https://cdn-icons-png.flaticon.com/512/149/149071.png";
@@ -1758,16 +1893,34 @@ loadJobRequests();
 loadBusinessAnalytics();
 
 
-}catch(err){
+  } catch (err) {
 
-console.log(err);
+    console.error(
 
-document.getElementById(
-"dashboard"
-).innerHTML =
-"Failed to load dashboard.";
+      "LOAD BUSINESS PROFILE ERROR:",
 
-}
+      err
+
+    );
+
+    if (
+
+      !hasValidBusinessSession() ||
+
+      getBusinessAuthToken() !== token
+
+    ) {
+
+      return;
+
+    }
+
+    document.getElementById(
+      "dashboard"
+    ).textContent =
+      "Failed to load dashboard. Please refresh and try again.";
+
+  }
 
 }
 
