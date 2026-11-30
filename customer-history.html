@@ -76,12 +76,43 @@ Loading...
 
 <script>
 
-const API="https://service-backend-jezm.onrender.com";
+const API =
+"https://service-backend-jezm.onrender.com";
 
-const businessId=
-localStorage.getItem("businessId");
+/* =========================================
+   BUSINESS LOGIN PROTECTION
+========================================= */
 
-loadCustomerHistory();
+const businessId =
+  localStorage.getItem("businessId");
+
+/* Retrieve business authentication token */
+
+function getBusinessAuthToken() {
+
+  return localStorage.getItem("businessToken") || "";
+
+}
+
+/* Validate current business session */
+
+function hasValidBusinessSession() {
+
+  const token = getBusinessAuthToken();
+
+  return (
+
+    typeof businessId === "string" &&
+
+    /^[a-f0-9]{24}$/i.test(businessId) &&
+
+    localStorage.getItem("businessId") === businessId &&
+
+    token.trim().length > 0
+
+  );
+
+}
 
 async function loadCustomerHistory(){
 
@@ -167,6 +198,24 @@ console.log(err);
 container.innerHTML="Unable to load history.";
 
 }
+
+}
+
+/* =========================================
+   INITIALIZE PROTECTED CUSTOMER HISTORY
+========================================= */
+
+if (!hasValidBusinessSession()) {
+
+  window.location.replace(
+
+    "business-login_v2.html"
+
+  );
+
+} else {
+
+  loadCustomerHistory();
 
 }
 
