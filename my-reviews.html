@@ -144,23 +144,140 @@ function hasValidBusinessSession() {
 
 async function loadReviews(){
 
-const summary =
-document.getElementById("reviewSummary");
+  const summary =
+    document.getElementById("reviewSummary");
 
-const container =
-document.getElementById("reviewsContainer");
+  const container =
+    document.getElementById("reviewsContainer");
 
-try{
+  /* Verify business session */
 
-const res =
-await fetch(
+  if (!hasValidBusinessSession()) {
 
-API+"/business/"+businessId+"/reviews"
+    window.location.replace(
 
-);
+      "business-login_v2.html"
 
-const data =
-await res.json();
+    );
+
+    return;
+
+  }
+
+  const token = getBusinessAuthToken();
+
+  try {
+
+    /* Authenticated review request */
+
+    const res = await fetch(
+
+      API + "/business/" +
+      encodeURIComponent(businessId) +
+      "/reviews",
+
+      {
+
+        method: "GET",
+
+        headers: {
+
+          "Authorization": "Bearer " + token
+
+        }
+
+      }
+
+    );
+
+    /* Prevent outdated session responses */
+
+    if (
+
+      !hasValidBusinessSession() ||
+
+      getBusinessAuthToken() !== token
+
+    ) {
+
+      return;
+
+    }
+
+    /* Handle expired or invalid login */
+
+    if (res.status === 401) {
+
+      window.location.replace(
+
+        "business-login_v2.html"
+
+      );
+
+      return;
+
+    }
+
+    /* Handle unauthorized access */
+
+    if (res.status === 403) {
+
+      summary.textContent =
+        "You are not authorized to access these reviews.";
+
+      container.replaceChildren();
+
+      return;
+
+    }
+
+    /* Validate server response */
+
+    if (!res.ok) {
+
+      throw new Error(
+
+        "Unable to load business reviews."
+
+      );
+
+    }
+
+    const data = await res.json();
+
+    /* Recheck session after reading response */
+
+    if (
+
+      !hasValidBusinessSession() ||
+
+      getBusinessAuthToken() !== token
+
+    ) {
+
+      return;
+
+    }
+
+    /* Validate review response structure */
+
+    if (
+
+      !data ||
+
+      typeof data !== "object" ||
+
+      !Array.isArray(data.reviews)
+
+    ) {
+
+      throw new Error(
+
+        "Invalid business reviews response."
+
+      );
+
+    }
 
 await fetch(
 
