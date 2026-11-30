@@ -5499,29 +5499,111 @@ GET CUSTOMER HISTORY
 ====================================
 */
 
-app.get("/customer-history/:businessId", async (req,res)=>{
+app.get("/customer-history/:businessId", requireBusiness, async (req, res) => {
 
-try{
+  try {
 
-const history = await CustomerHistory.find({
+    const businessId = req.params.businessId;
 
-businessId:req.params.businessId
+    /* Validate business ID */
 
-}).sort({
+    if (
 
-createdAt:-1
+      typeof businessId !== "string" ||
 
-});
+      !/^[a-f0-9]{24}$/i.test(businessId)
 
-res.json(history);
+    ) {
 
-}catch(err){
+      return res.status(400).json({
 
-console.log(err);
+        error: "Invalid business ID."
 
-res.json([]);
+      });
 
-}
+    }
+
+    /* Retrieve authenticated business ID */
+
+    const authenticatedBusinessId =
+      String(req.business._id);
+
+    /* Prevent unauthorized customer history access */
+
+    if (
+
+      authenticatedBusinessId !==
+      businessId.toLowerCase()
+
+    ) {
+
+      return res.status(403).json({
+
+        error: "You are not authorized to access this customer history."
+
+      });
+
+    }
+
+    /* Retrieve only authorized customer records */
+
+    const history = await CustomerHistory.find({
+
+      businessId: authenticatedBusinessId
+
+    })
+
+    .select(
+
+      "_id studentName studentPhone service status createdAt"
+
+    )
+
+    .sort({
+
+      createdAt: -1
+
+    })
+
+    .lean();
+
+    /* Return only required customer information */
+
+    const customerHistory = history.map(customer => ({
+
+      _id: customer._id,
+
+      studentName: customer.studentName,
+
+      studentPhone: customer.studentPhone,
+
+      service: customer.service,
+
+      status: customer.status,
+
+      createdAt: customer.createdAt
+
+    }));
+
+    return res.json(customerHistory);
+
+  } catch (err) {
+
+    console.error(
+
+      "GET CUSTOMER HISTORY ERROR:",
+
+      err
+
+    );
+
+    return res.status(500).json({
+
+      error: "Unable to load customer history."
+
+    });
+
+  }
 
 });
 
