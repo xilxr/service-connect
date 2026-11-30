@@ -415,11 +415,163 @@ if (
 
 container.replaceChildren(fragment);
 
-}catch(err){
+/* =========================================
+   MARK CUSTOMER HISTORY AS VIEWED
+========================================= */
 
-console.log(err);
+try {
 
-container.innerHTML="Unable to load history.";
+  /* Validate current business session */
+
+  if (
+
+    !hasValidBusinessSession() ||
+
+    getBusinessAuthToken() !== token
+
+  ) {
+
+    return;
+
+  }
+
+  /* Send authenticated viewed-status request */
+
+  const viewedRes = await fetch(
+
+    API + "/customer-history/" +
+    encodeURIComponent(businessId) +
+    "/viewed",
+
+    {
+
+      method: "POST",
+
+      headers: {
+
+        "Authorization": "Bearer " + token
+
+      }
+
+    }
+
+  );
+
+  /* Prevent outdated session responses */
+
+  if (
+
+    !hasValidBusinessSession() ||
+
+    getBusinessAuthToken() !== token
+
+  ) {
+
+    return;
+
+  }
+
+  /* Handle expired authentication */
+
+  if (viewedRes.status === 401) {
+
+    window.location.replace(
+
+      "business-login_v2.html"
+
+    );
+
+    return;
+
+  }
+
+  /* Validate viewed-status response */
+
+  if (!viewedRes.ok) {
+
+    throw new Error(
+
+      "Unable to mark customer history as viewed."
+
+    );
+
+  }
+
+  const viewedData = await viewedRes.json();
+
+  /* Recheck business session */
+
+  if (
+
+    !hasValidBusinessSession() ||
+
+    getBusinessAuthToken() !== token
+
+  ) {
+
+    return;
+
+  }
+
+  /* Confirm successful backend update */
+
+  if (
+
+    !viewedData ||
+
+    viewedData.message !==
+    "Customer history marked as viewed."
+
+  ) {
+
+    throw new Error(
+
+      "Invalid customer history update response."
+
+    );
+
+  }
+
+} catch (viewedError) {
+
+  console.error(
+
+    "MARK CUSTOMER HISTORY VIEWED ERROR:",
+
+    viewedError
+
+  );
+
+}
+
+/* =========================================
+   HANDLE CUSTOMER HISTORY LOADING ERRORS
+========================================= */
+
+} catch (err) {
+
+  console.error(
+
+    "LOAD CUSTOMER HISTORY ERROR:",
+
+    err
+
+  );
+
+  if (
+
+    !hasValidBusinessSession() ||
+
+    getBusinessAuthToken() !== token
+
+  ) {
+
+    return;
+
+  }
+
+  container.textContent =
+    "Unable to load history.";
 
 }
 
