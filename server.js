@@ -5194,53 +5194,131 @@ app.listen(PORT, () => {
 
 });
 
-/*
-====================================
-MARK REVIEWS AS VIEWED
-====================================
-*/
+/* =========================================
+   PROTECTED MARK REVIEWS AS VIEWED
+========================================= */
 
-app.post("/business/:id/reviews/viewed", async(req,res)=>{
+app.post("/business/:id/reviews/viewed", requireBusiness, async (req, res) => {
 
-try{
+  try {
 
-const business = await Business.findById(req.params.id);
+    const businessId = req.params.id;
 
-if(!business){
+    /* Validate business ID */
 
-return res.json({
+    if (
 
-error:"Business not found"
+      typeof businessId !== "string" ||
 
-});
+      !/^[a-f0-9]{24}$/i.test(businessId)
 
-}
+    ) {
 
-business.reviewList.forEach(review=>{
+      return res.status(400).json({
 
-review.viewed = true;
+        error: "Invalid business ID."
 
-});
+      });
 
-await business.save();
+    }
 
-res.json({
+    /* Verify business ownership */
 
-message:"Reviews marked as viewed."
+    const authenticatedBusinessId =
+      String(req.business._id);
 
-});
+    if (
 
-}catch(err){
+      authenticatedBusinessId !==
+      businessId.toLowerCase()
 
-console.log(err);
+    ) {
 
-res.json({
+      return res.status(403).json({
 
-error:"Unable to update reviews."
+        error: "You are not authorized to update these reviews."
 
-});
+      });
 
-}
+    }
+
+    /* Safely update review viewed status */
+
+    const result = await Business.updateOne(
+
+      {
+
+        _id: authenticatedBusinessId
+
+      },
+
+      {
+
+        $set: {
+
+          "reviewList.$[review].viewed": true
+
+        }
+
+      },
+
+      {
+
+        arrayFilters: [
+
+          {
+
+            "review.viewed": {
+
+              $ne: true
+
+            }
+
+          }
+
+        ]
+
+      }
+
+    );
+
+    /* Confirm business still exists */
+
+    if (result.matchedCount === 0) {
+
+      return res.status(404).json({
+
+        error: "Business not found."
+
+      });
+
+    }
+
+    /* Return successful response */
+
+    return res.json({
+
+      message: "Reviews marked as viewed."
+
+    });
+
+  } catch (err) {
+
+    console.error(
+
+      "MARK BUSINESS REVIEWS VIEWED ERROR:",
+
+      err
+
+    );
+
+    return res.status(500).json({
+
+      error: "Unable to update reviews."
+
+    });
+
+  }
 
 });
 
