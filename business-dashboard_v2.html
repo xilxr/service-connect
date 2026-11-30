@@ -2409,49 +2409,234 @@ function setBadge(id, count){
 }
 
 
-/* ==========================
-ANALYTICS
-========================== */
+/* =========================================
+   SECURE BUSINESS ANALYTICS
+========================================= */
+
+let isLoadingBusinessAnalytics = false;
 
 async function loadBusinessAnalytics() {
+
+  /* Prevent requests during logout */
+
+  if (isLoggingOut) return;
+
+  /* Validate current business session */
+
+  if (!hasValidBusinessSession()) {
+
+    window.location.replace(
+      "business-login_v2.html"
+    );
+
+    return;
+
+  }
+
+  /* Prevent overlapping analytics requests */
+
+  if (isLoadingBusinessAnalytics) return;
+
+  isLoadingBusinessAnalytics = true;
+
+  const token = getBusinessAuthToken();
 
   try {
 
     const res = await fetch(
-      API + "/business/" + encodeURIComponent(businessId),
+
+      API + "/business/" +
+      encodeURIComponent(businessId),
+
       {
+
+        method: "GET",
+
         headers: {
-          "Authorization": "Bearer " + getBusinessAuthToken()
+
+          "Authorization": "Bearer " + token
+
         }
+
       }
+
     );
 
+    /* Prevent outdated session responses */
+
+    if (
+
+      isLoggingOut ||
+
+      !hasValidBusinessSession() ||
+
+      getBusinessAuthToken() !== token
+
+    ) {
+
+      return;
+
+    }
+
+    /* Handle expired authentication */
+
+    if (res.status === 401) {
+
+      if (dashboardPollingTimer !== null) {
+
+        clearInterval(dashboardPollingTimer);
+
+        dashboardPollingTimer = null;
+
+      }
+
+      window.location.replace(
+        "business-login_v2.html"
+      );
+
+      return;
+
+    }
+
+    /* Handle unauthorized access */
+
+    if (res.status === 403) {
+
+      throw new Error(
+        "Unauthorized business analytics access."
+      );
+
+    }
+
+    /* Validate HTTP response */
+
     if (!res.ok) {
-      throw new Error("Unable to load business analytics.");
+
+      throw new Error(
+        "Unable to load business analytics."
+      );
+
     }
 
     const business = await res.json();
 
+    /* Recheck current session */
+
+    if (
+
+      isLoggingOut ||
+
+      !hasValidBusinessSession() ||
+
+      getBusinessAuthToken() !== token
+
+    ) {
+
+      return;
+
+    }
+
+    /* Validate business ownership */
+
+    if (
+
+      !business ||
+
+      typeof business !== "object" ||
+
+      Array.isArray(business) ||
+
+      business.error ||
+
+      typeof business._id !== "string" ||
+
+      business._id.toLowerCase() !==
+      businessId.toLowerCase()
+
+    ) {
+
+      throw new Error(
+        "Invalid business analytics response."
+      );
+
+    }
+
+    /* Validate analytics counters */
+
+    function safeCount(value) {
+
+      return (
+
+        Number.isSafeInteger(value) &&
+
+        value >= 0
+
+      ) ? value : 0;
+
+    }
+
+    /* Validate trust score */
+
+    const trustScore =
+
+      typeof business.trustScore === "number" &&
+
+      Number.isFinite(business.trustScore)
+
+        ? Math.max(
+            0,
+            Math.min(100, business.trustScore)
+          )
+
+        : 0;
+
+    /* Prepare safe analytics values */
+
     const fields = {
-      analyticsViews: business.profileViews ?? 0,
-      analyticsLeads: business.totalLeads ?? 0,
-      analyticsJobs: business.jobsCompleted ?? 0,
-      analyticsTrust: (business.trustScore ?? 0) + "%"
+
+      analyticsViews:
+        safeCount(business.profileViews),
+
+      analyticsLeads:
+        safeCount(business.totalLeads),
+
+      analyticsJobs:
+        safeCount(business.jobsCompleted),
+
+      analyticsTrust:
+        trustScore + "%"
+
     };
+
+    /* Safely update dashboard analytics */
 
     for (const id in fields) {
 
-      const element = document.getElementById(id);
+      const element =
+        document.getElementById(id);
 
       if (element) {
-        element.textContent = fields[id];
+
+        element.textContent =
+          String(fields[id]);
+
       }
 
     }
 
   } catch (err) {
 
-    console.error("BUSINESS ANALYTICS ERROR:", err);
+    console.error(
+
+      "BUSINESS ANALYTICS ERROR:",
+
+      err
+
+    );
+
+  } finally {
+
+    isLoadingBusinessAnalytics = false;
 
   }
 
