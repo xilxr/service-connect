@@ -5613,44 +5613,100 @@ MARK CUSTOMER HISTORY AS VIEWED
 ====================================
 */
 
-app.post("/customer-history/:businessId/viewed", async (req,res)=>{
+app.post("/customer-history/:businessId/viewed", requireBusiness, async (req, res) => {
 
-try{
+  try {
 
-await CustomerHistory.updateMany(
+    const businessId = req.params.businessId;
 
-{
+    /* Validate business ID */
 
-businessId:req.params.businessId,
+    if (
 
-viewed:false
+      typeof businessId !== "string" ||
 
-},
+      !/^[a-f0-9]{24}$/i.test(businessId)
 
-{
+    ) {
 
-$set:{viewed:true}
+      return res.status(400).json({
 
-}
+        error: "Invalid business ID."
 
-);
+      });
 
-res.json({
+    }
 
-message:"Customer history marked as viewed."
+    /* Retrieve authenticated business ID */
 
-});
+    const authenticatedBusinessId =
+      String(req.business._id);
 
-}catch(err){
+    /* Prevent unauthorized history updates */
 
-console.log(err);
+    if (
 
-res.json({
+      authenticatedBusinessId !==
+      businessId.toLowerCase()
 
-error:"Unable to update customer history."
+    ) {
 
-});
+      return res.status(403).json({
 
-}
+        error: "You are not authorized to update this customer history."
+
+      });
+
+    }
+
+    /* Mark only authorized customer history as viewed */
+
+    await CustomerHistory.updateMany(
+
+      {
+
+        businessId: authenticatedBusinessId,
+
+        viewed: { $ne: true }
+
+      },
+
+      {
+
+        $set: {
+
+          viewed: true
+
+        }
+
+      }
+
+    );
+
+    /* Return successful update response */
+
+    return res.json({
+
+      message: "Customer history marked as viewed."
+
+    });
+
+  } catch (err) {
+
+    console.error(
+
+      "MARK CUSTOMER HISTORY VIEWED ERROR:",
+
+      err
+
+    );
+
+    return res.status(500).json({
+
+      error: "Unable to update customer history."
+
+    });
+
+  }
 
 });
