@@ -1266,15 +1266,193 @@ function hasValidBusinessSession() {
 
 }
 
-/* Validate initial business session */
+/* =========================================
+   VERIFY BUSINESS SESSION WITH BACKEND
+========================================= */
 
-if (!hasValidBusinessSession()) {
+async function verifyBusinessLoginSession() {
 
-  window.location.replace(
+  if (!hasValidBusinessSession()) {
 
-    "business-login_v2.html"
+    window.location.replace(
+      "business-login_v2.html"
+    );
 
-  );
+    return false;
+
+  }
+
+  const token = getBusinessAuthToken();
+
+  try {
+
+    const res = await fetch(
+
+      API + "/business/me",
+
+      {
+
+        method: "GET",
+
+        headers: {
+
+          "Authorization": "Bearer " + token
+
+        }
+
+      }
+
+    );
+
+    /* Prevent outdated session responses */
+
+    if (
+
+      !hasValidBusinessSession() ||
+
+      getBusinessAuthToken() !== token
+
+    ) {
+
+      return false;
+
+    }
+
+    /* Handle invalid or expired sessions */
+
+    if (
+
+      res.status === 401 ||
+
+      res.status === 403
+
+    ) {
+
+      localStorage.removeItem("businessId");
+
+      localStorage.removeItem("businessCode");
+
+      localStorage.removeItem("businessName");
+
+      localStorage.removeItem("businessToken");
+
+      localStorage.removeItem("chatRequestId");
+
+      localStorage.removeItem("chatCustomerName");
+
+      window.location.replace(
+        "business-login_v2.html"
+      );
+
+      return false;
+
+    }
+
+    /* Validate HTTP response */
+
+    if (!res.ok) {
+
+      throw new Error(
+        "Unable to verify business session."
+      );
+
+    }
+
+    const data = await res.json();
+
+    /* Recheck current session */
+
+    if (
+
+      !hasValidBusinessSession() ||
+
+      getBusinessAuthToken() !== token
+
+    ) {
+
+      return false;
+
+    }
+
+    /* Validate authenticated business information */
+
+    if (
+
+      !data ||
+
+      data.loggedIn !== true ||
+
+      !data.business ||
+
+      typeof data.business._id !== "string" ||
+
+      data.business._id.toLowerCase() !==
+      businessId.toLowerCase() ||
+
+      typeof data.business.name !== "string" ||
+
+      !data.business.name.trim() ||
+
+      typeof data.business.businessCode !== "string" ||
+
+      !data.business.businessCode.trim()
+
+    ) {
+
+      throw new Error(
+        "Invalid business session response."
+      );
+
+    }
+
+    /* Refresh trusted business information */
+
+    localStorage.setItem(
+
+      "businessName",
+
+      data.business.name
+
+    );
+
+    localStorage.setItem(
+
+      "businessCode",
+
+      data.business.businessCode
+
+    );
+
+    return true;
+
+  } catch (error) {
+
+    console.error(
+
+      "BUSINESS SESSION VERIFICATION ERROR:",
+
+      error
+
+    );
+
+    if (
+
+      hasValidBusinessSession() &&
+
+      getBusinessAuthToken() === token
+
+    ) {
+
+      document.getElementById(
+        "dashboard"
+      ).textContent =
+        "Unable to verify your login. Please refresh and try again.";
+
+    }
+
+    return false;
+
+  }
 
 }
 
@@ -3119,27 +3297,128 @@ function logout(){
 
 }
 
+/* =========================================
+   PROTECTED DASHBOARD INITIALIZATION
+========================================= */
 
-/* ==========================
-START
-========================== */
+let dashboardPollingActive = false;
 
-loadBusiness();
+let dashboardPollingTimer = null;
 
+async function initializeBusinessDashboard() {
 
-setInterval(()=>{
+  /* Verify session before loading private data */
 
-loadNotificationBadge();
+  const token = getBusinessAuthToken();
 
-loadMessageBadge();
+  const verified =
+    await verifyBusinessLoginSession();
 
-loadQuickMenuCounts();
+  if (
 
-loadJobRequests();
+    !verified ||
 
-loadBusinessAnalytics();
+    !hasValidBusinessSession() ||
 
-},5000);
+    getBusinessAuthToken() !== token
+
+  ) {
+
+    return;
+
+  }
+
+  /* Load authenticated business dashboard */
+
+  await loadBusiness();
+
+  /* Recheck session before starting polling */
+
+  if (
+
+    !hasValidBusinessSession() ||
+
+    getBusinessAuthToken() !== token
+
+  ) {
+
+    return;
+
+  }
+
+  /* Prevent duplicate polling timers */
+
+  if (dashboardPollingTimer !== null) {
+
+    return;
+
+  }
+
+  /* Start protected automatic dashboard updates */
+
+  dashboardPollingTimer = setInterval(async () => {
+
+    /* Stop polling when the session changes */
+
+    if (
+
+      !hasValidBusinessSession() ||
+
+      getBusinessAuthToken() !== token
+
+    ) {
+
+      clearInterval(dashboardPollingTimer);
+
+      dashboardPollingTimer = null;
+
+      window.location.replace(
+        "business-login_v2.html"
+      );
+
+      return;
+
+    }
+
+    /* Avoid unnecessary background requests */
+
+    if (document.hidden) return;
+
+    /* Prevent overlapping polling cycles */
+
+    if (dashboardPollingActive) return;
+
+    dashboardPollingActive = true;
+
+    try {
+
+      await Promise.allSettled([
+
+        loadNotificationBadge(),
+
+        loadMessageBadge(),
+
+        loadQuickMenuCounts(),
+
+        loadJobRequests(),
+
+        loadBusinessAnalytics()
+
+      ]);
+
+    } finally {
+
+      dashboardPollingActive = false;
+
+    }
+
+  }, 5000);
+
+}
+
+/* Initialize protected dashboard */
+
+initializeBusinessDashboard();
 
 </script>
 
