@@ -5437,59 +5437,19 @@ app.post("/business/review", (req, res) => {
 
 });
 
-/*
-====================================
-CREATE CUSTOMER HISTORY
-====================================
-*/
+/* =========================================
+   RETIRED LEGACY CUSTOMER HISTORY ENDPOINT
+========================================= */
 
-app.post("/customer-history", async (req,res)=>{
+app.post("/customer-history", (req, res) => {
 
-try{
+  return res.status(410).json({
 
-const{
+    error: "This customer history creation endpoint has been retired.",
 
-businessId,
+    message: "Customer history is automatically generated through the service request system."
 
-studentName,
-
-studentPhone,
-
-service
-
-}=req.body;
-
-const history = new CustomerHistory({
-
-businessId,
-
-studentName,
-
-studentPhone,
-
-service
-
-});
-
-await history.save();
-
-res.json({
-
-message:"Customer history recorded."
-
-});
-
-}catch(err){
-
-console.log(err);
-
-res.json({
-
-error:"Unable to record customer history."
-
-});
-
-}
+  });
 
 });
 
