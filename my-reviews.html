@@ -279,17 +279,6 @@ async function loadReviews(){
 
     }
 
-await fetch(
-
-API + "/business/" + businessId + "/reviews/viewed",
-
-{
-
-method:"POST"
-
-}
-
-);
 
 /* =========================================
    SAFE REVIEW RENDERING
@@ -497,13 +486,145 @@ summary.appendChild(totalReviews);
 
 container.replaceChildren(fragment);
 
-}catch(err){
+/* =========================================
+   AUTHENTICATED MARK REVIEWS AS VIEWED
+========================================= */
 
-console.log(err);
+if (
 
-summary.innerHTML="Unable to load.";
+  !hasValidBusinessSession() ||
 
-container.innerHTML="";
+  getBusinessAuthToken() !== token
+
+) {
+
+  return;
+
+}
+
+try {
+
+  const viewedResponse = await fetch(
+
+    API + "/business/" +
+
+    encodeURIComponent(businessId) +
+
+    "/reviews/viewed",
+
+    {
+
+      method: "POST",
+
+      headers: {
+
+        "Authorization": "Bearer " + token
+
+      }
+
+    }
+
+  );
+
+  /* Prevent outdated session responses */
+
+  if (
+
+    !hasValidBusinessSession() ||
+
+    getBusinessAuthToken() !== token
+
+  ) {
+
+    return;
+
+  }
+
+  /* Handle invalid or expired session */
+
+  if (viewedResponse.status === 401) {
+
+    window.location.replace(
+
+      "business-login_v2.html"
+
+    );
+
+    return;
+
+  }
+
+  /* Validate viewed status response */
+
+  if (!viewedResponse.ok) {
+
+    throw new Error(
+
+      "Unable to mark reviews as viewed."
+
+    );
+
+  }
+
+  const viewedData = await viewedResponse.json();
+
+  if (
+
+    !viewedData ||
+
+    viewedData.message !== "Reviews marked as viewed."
+
+  ) {
+
+    throw new Error(
+
+      "Invalid review status response."
+
+    );
+
+  }
+
+} catch (viewedError) {
+
+  console.error(
+
+    "MARK REVIEWS VIEWED ERROR:",
+
+    viewedError
+
+  );
+
+  /* Preserve successfully displayed reviews */
+
+}
+
+} catch (err) {
+
+  console.error(
+
+    "LOAD BUSINESS REVIEWS ERROR:",
+
+    err
+
+  );
+
+  if (
+
+    !hasValidBusinessSession() ||
+
+    getBusinessAuthToken() !== token
+
+  ) {
+
+    return;
+
+  }
+
+  summary.textContent =
+
+    "Unable to load reviews. Please refresh.";
+
+  container.replaceChildren();
 
 }
 
