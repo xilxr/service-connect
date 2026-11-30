@@ -5244,45 +5244,102 @@ error:"Unable to update reviews."
 
 });
 
-/*
-====================================
-GET BUSINESS REVIEWS
-====================================
-*/
+/* =========================================
+   PROTECTED GET BUSINESS REVIEWS
+========================================= */
 
-app.get("/business/:id/reviews", async (req,res)=>{
+app.get("/business/:id/reviews", requireBusiness, async (req, res) => {
 
-try{
+  try {
 
-const business = await Business.findById(req.params.id);
+    const businessId = req.params.id;
 
-if(!business){
+    /* Validate business ID */
 
-return res.json({
+    if (
 
-reviews:[]
+      typeof businessId !== "string" ||
 
-});
+      !/^[a-f0-9]{24}$/i.test(businessId)
 
-}
+    ) {
 
-res.json({
+      return res.status(400).json({
 
-reviews:business.reviewList || []
+        error: "Invalid business ID."
 
-});
+      });
 
-}catch(err){
+    }
 
-console.log(err);
+    /* Verify business ownership */
 
-res.json({
+    const authenticatedBusinessId =
+      String(req.business._id);
 
-reviews:[]
+    if (
 
-});
+      authenticatedBusinessId !==
+      businessId.toLowerCase()
 
-}
+    ) {
+
+      return res.status(403).json({
+
+        error: "You are not authorized to access these reviews."
+
+      });
+
+    }
+
+    /* Retrieve authenticated business reviews */
+
+    const reviewList = Array.isArray(
+      req.business.reviewList
+    )
+
+      ? req.business.reviewList
+
+      : [];
+
+    /* Return only required review information */
+
+    const reviews = reviewList.map(review => ({
+
+      _id: review._id,
+
+      studentName: review.studentName,
+
+      rating: review.rating,
+
+      comment: review.comment,
+
+      createdAt: review.createdAt,
+
+      viewed: review.viewed === true
+
+    }));
+
+    return res.json({
+
+      reviews: reviews
+
+    });
+
+  } catch (err) {
+
+    console.error(
+      "GET BUSINESS REVIEWS ERROR:",
+      err
+    );
+
+    return res.status(500).json({
+
+      error: "Unable to load business reviews."
+
+    });
+
+  }
 
 });
 
