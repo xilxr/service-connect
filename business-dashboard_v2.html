@@ -1254,6 +1254,8 @@ function hasValidBusinessSession() {
 
   return (
 
+    !isLoggingOut &&
+
     typeof businessId === "string" &&
 
     /^[a-f0-9]{24}$/i.test(businessId) &&
