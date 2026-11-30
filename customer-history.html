@@ -225,55 +225,195 @@ async function loadCustomerHistory(){
 
     }
 
-if(!data || data.length===0){
+/* =========================================
+   VALIDATE CUSTOMER HISTORY RECORDS
+========================================= */
 
-container.innerHTML="No customer history yet.";
+const validHistory = data.filter(customer =>
 
-return;
+  customer &&
+
+  typeof customer === "object" &&
+
+  typeof customer._id === "string" &&
+
+  /^[a-f0-9]{24}$/i.test(customer._id)
+
+);
+
+/* Handle empty customer history */
+
+if (validHistory.length === 0) {
+
+  container.textContent =
+    "No customer history yet.";
+
+  return;
 
 }
 
-let html="";
+/* Create secure document fragment */
 
-data.forEach(c=>{
+const fragment =
+  document.createDocumentFragment();
 
-html+=`
+/* Render validated customer records */
 
-<div class="card">
+validHistory.forEach(customer => {
 
-<h3>👤 ${c.studentName || "Anonymous"}</h3>
+  const studentName =
 
-<p style="margin-top:10px;">
+    typeof customer.studentName === "string" &&
+    customer.studentName.trim()
 
-📞 ${c.studentPhone || "No phone"}
+      ? customer.studentName.trim()
 
-</p>
+      : "Anonymous";
 
-<p style="margin-top:10px;">
+  const studentPhone =
 
-🛠 ${c.service || "Unknown Service"}
+    typeof customer.studentPhone === "string" &&
+    customer.studentPhone.trim()
 
-</p>
+      ? customer.studentPhone.trim()
 
-<p style="margin-top:10px;">
+      : "No phone";
 
-📌 ${c.status}
+  const service =
 
-</p>
+    typeof customer.service === "string" &&
+    customer.service.trim()
 
-<p style="margin-top:10px;color:#94a3b8;">
+      ? customer.service.trim()
 
-${new Date(c.createdAt).toLocaleDateString()}
+      : "Unknown Service";
 
-</p>
+  /* Validate customer history status */
 
-</div>
+  const allowedStatuses = [
 
-`;
+    "pending",
+    "accepted",
+    "declined",
+    "completed"
+
+  ];
+
+  const rawStatus =
+
+    typeof customer.status === "string"
+
+      ? customer.status.trim().toLowerCase()
+
+      : "";
+
+  const status =
+
+    allowedStatuses.includes(rawStatus)
+
+      ? rawStatus.charAt(0).toUpperCase() +
+        rawStatus.slice(1)
+
+      : "Unknown Status";
+
+  /* Validate customer history date */
+
+  const createdAt =
+
+    typeof customer.createdAt === "string"
+
+      ? new Date(customer.createdAt)
+
+      : null;
+
+  const formattedDate =
+
+    createdAt &&
+    !Number.isNaN(createdAt.getTime())
+
+      ? createdAt.toLocaleDateString()
+
+      : "Date unavailable";
+
+  /* Create customer card */
+
+  const card = document.createElement("div");
+
+  card.className = "card";
+
+  /* Customer name */
+
+  const nameElement = document.createElement("h3");
+
+  nameElement.textContent = "👤 " + studentName;
+
+  /* Customer phone */
+
+  const phoneElement = document.createElement("p");
+
+  phoneElement.style.marginTop = "10px";
+
+  phoneElement.textContent = "📞 " + studentPhone;
+
+  /* Requested service */
+
+  const serviceElement = document.createElement("p");
+
+  serviceElement.style.marginTop = "10px";
+
+  serviceElement.textContent = "🛠 " + service;
+
+  /* Customer history status */
+
+  const statusElement = document.createElement("p");
+
+  statusElement.style.marginTop = "10px";
+
+  statusElement.textContent = "📌 " + status;
+
+  /* Customer history date */
+
+  const dateElement = document.createElement("p");
+
+  dateElement.style.marginTop = "10px";
+
+  dateElement.style.color = "#94a3b8";
+
+  dateElement.textContent = formattedDate;
+
+  /* Assemble secure customer card */
+
+  card.appendChild(nameElement);
+
+  card.appendChild(phoneElement);
+
+  card.appendChild(serviceElement);
+
+  card.appendChild(statusElement);
+
+  card.appendChild(dateElement);
+
+  fragment.appendChild(card);
 
 });
 
-container.innerHTML=html;
+/* Recheck session before displaying private data */
+
+if (
+
+  !hasValidBusinessSession() ||
+
+  getBusinessAuthToken() !== token
+
+) {
+
+  return;
+
+}
+
+/* Display customer history safely */
+
+container.replaceChildren(fragment);
 
 }catch(err){
 
