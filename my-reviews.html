@@ -107,10 +107,40 @@ Loading Reviews...
 const API =
 "https://service-backend-jezm.onrender.com";
 
-const businessId =
-localStorage.getItem("businessId");
+/* =========================================
+   BUSINESS LOGIN PROTECTION
+========================================= */
 
-loadReviews();
+const businessId =
+  localStorage.getItem("businessId");
+
+/* Retrieve business authentication token */
+
+function getBusinessAuthToken() {
+
+  return localStorage.getItem("businessToken") || "";
+
+}
+
+/* Validate current business session */
+
+function hasValidBusinessSession() {
+
+  const token = getBusinessAuthToken();
+
+  return (
+
+    typeof businessId === "string" &&
+
+    /^[a-f0-9]{24}$/i.test(businessId) &&
+
+    localStorage.getItem("businessId") === businessId &&
+
+    token.trim().length > 0
+
+  );
+
+}
 
 async function loadReviews(){
 
@@ -240,6 +270,24 @@ summary.innerHTML="Unable to load.";
 container.innerHTML="";
 
 }
+
+}
+
+/* =========================================
+   INITIALIZE PROTECTED REVIEWS PAGE
+========================================= */
+
+if (!hasValidBusinessSession()) {
+
+  window.location.replace(
+
+    "business-login_v2.html"
+
+  );
+
+} else {
+
+  loadReviews();
 
 }
 
