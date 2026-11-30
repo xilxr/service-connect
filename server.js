@@ -5421,99 +5421,19 @@ app.get("/business/:id/reviews", requireBusiness, async (req, res) => {
 
 });
 
-/*
-====================================
-SUBMIT BUSINESS REVIEW
-====================================
-*/
+/* =========================================
+   RETIRED LEGACY REVIEW SUBMISSION ENDPOINT
+========================================= */
 
-app.post("/business/review", async (req,res)=>{
+app.post("/business/review", (req, res) => {
 
-try{
+  return res.status(410).json({
 
-const{
+    error: "This review submission endpoint has been retired.",
 
-businessId,
+    message: "Reviews can only be submitted through the completed-job rating system."
 
-studentName,
-
-rating,
-
-comment
-
-}=req.body;
-
-const business=await Business.findById(businessId);
-
-if(!business){
-
-return res.json({
-
-error:"Business not found"
-
-});
-
-}
-
-business.reviewList.push({
-
-studentName,
-
-rating:Number(rating),
-
-comment
-
-});
-
-business.reviews=
-
-business.reviewList.length;
-
-let total=0;
-
-business.reviewList.forEach(r=>{
-
-total+=Number(r.rating);
-
-});
-
-business.rating=
-
-total/business.reviewList.length;
-
-await business.save();
-
-await Notification.create({
-
-title:"New Review",
-
-message:`${studentName} left a ${rating}⭐ review.`,
-
-receiverType:"business",
-
-businessId:business._id,
-
-type:"review"
-
-});
-
-res.json({
-
-message:"Review submitted successfully."
-
-});
-
-}catch(err){
-
-console.log(err);
-
-res.json({
-
-error:"Unable to submit review."
-
-});
-
-}
+  });
 
 });
 
