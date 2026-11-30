@@ -3277,25 +3277,173 @@ async function updateProfile(){
 }
 
 
-/* ==========================
-LOGOUT
-========================== */
+/* =========================================
+   SECURE BUSINESS LOGOUT
+========================================= */
 
-function logout(){
+let isLoggingOut = false;
 
-  localStorage.removeItem("businessId");
+async function logout(){
 
-  localStorage.removeItem("businessCode");
+  /* Prevent duplicate logout requests */
 
-  localStorage.removeItem("businessName");
+  if (isLoggingOut) return;
 
-  localStorage.removeItem("businessToken");
+  isLoggingOut = true;
 
-  localStorage.removeItem("chatRequestId");
+  const token = getBusinessAuthToken();
 
-  window.location.replace("business-login_v2.html");
+  const currentBusinessId =
+    localStorage.getItem("businessId");
+
+  let serverLogoutConfirmed = false;
+
+  /* Stop automatic dashboard polling */
+
+  if (dashboardPollingTimer !== null) {
+
+    clearInterval(dashboardPollingTimer);
+
+    dashboardPollingTimer = null;
+
+  }
+
+  /* Hide private dashboard information */
+
+  closeMenu();
+
+  closeNotifications();
+
+  document.getElementById(
+    "dashboard"
+  ).textContent = "Logging out securely...";
+
+  document.getElementById(
+    "sideBusinessName"
+  ).textContent = "Business Owner";
+
+  document.getElementById(
+    "welcomeTitle"
+  ).textContent = "Logging out...";
+
+  document.getElementById(
+    "jobPopup"
+  ).style.display = "none";
+
+  const controller = new AbortController();
+
+  const timeout = setTimeout(() => {
+
+    controller.abort();
+
+  }, 10000);
+
+  try {
+
+    /* Invalidate business session on backend */
+
+    if (token.trim()) {
+
+      const res = await fetch(
+
+        API + "/business/logout",
+
+        {
+
+          method: "POST",
+
+          headers: {
+
+            "Authorization": "Bearer " + token
+
+          },
+
+          signal: controller.signal
+
+        }
+
+      );
+
+      if (res.ok) {
+
+        const data = await res.json();
+
+        serverLogoutConfirmed =
+
+          data &&
+          data.message === "Logged out successfully ✔";
+
+      }
+
+    } else {
+
+      serverLogoutConfirmed = true;
+
+    }
+
+  } catch (error) {
+
+    console.error(
+
+      "BUSINESS LOGOUT ERROR:",
+
+      error
+
+    );
+
+  } finally {
+
+    clearTimeout(timeout);
+
+    /* Do not remove a newly established session */
+
+    if (
+
+      getBusinessAuthToken() === token &&
+
+      localStorage.getItem("businessId") ===
+      currentBusinessId
+
+    ) {
+
+      localStorage.removeItem("businessToken");
+
+      localStorage.removeItem("businessId");
+
+      localStorage.removeItem("businessCode");
+
+      localStorage.removeItem("businessName");
+
+      localStorage.removeItem("chatRequestId");
+
+      localStorage.removeItem("chatCustomerName");
+
+      localStorage.removeItem("rememberBusiness");
+
+      if (!serverLogoutConfirmed) {
+
+        alert(
+          "You have been logged out on this device, but server-side logout could not be confirmed."
+        );
+
+      }
+
+      window.location.replace(
+
+        "business-login_v2.html"
+
+      );
+
+    } else {
+
+      window.location.reload();
+
+    }
+
+  }
 
 }
+
 
 /* =========================================
    PROTECTED DASHBOARD INITIALIZATION
