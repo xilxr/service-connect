@@ -291,92 +291,211 @@ method:"POST"
 
 );
 
-if(!data.reviews || data.reviews.length===0){
+/* =========================================
+   SAFE REVIEW RENDERING
+========================================= */
 
-summary.innerHTML=`
+/* Verify session before displaying reviews */
 
-<h2>0.0</h2>
+if (
 
-<p>No reviews yet</p>
+  !hasValidBusinessSession() ||
 
-`;
+  getBusinessAuthToken() !== token
 
-container.innerHTML="";
+) {
 
-return;
+  return;
 
 }
 
-let total=0;
+/* Validate individual reviews */
 
-let html="";
+const validReviews = data.reviews.filter(review => {
 
-data.reviews.forEach(r=>{
+  return (
 
-total+=Number(r.rating);
+    review &&
 
-html+=`
+    typeof review === "object" &&
 
-<div class="card">
+    Number.isInteger(review.rating) &&
 
-<h3>
+    review.rating >= 1 &&
 
-👤 ${r.studentName || "Anonymous"}
+    review.rating <= 5
 
-</h3>
-
-<p style="margin-top:10px;">
-
-⭐ ${r.rating}/5
-
-</p>
-
-<p style="margin-top:10px;">
-
-${r.comment}
-
-</p>
-
-<p style="margin-top:12px;
-color:#94a3b8;">
-
-${new Date(r.createdAt).toLocaleDateString()}
-
-</p>
-
-</div>
-
-`;
+  );
 
 });
 
+/* Clear previous content */
+
+summary.replaceChildren();
+
+container.replaceChildren();
+
+/* Handle empty reviews */
+
+if (validReviews.length === 0) {
+
+  const emptyRating =
+    document.createElement("h2");
+
+  emptyRating.textContent = "0.0";
+
+  const emptyMessage =
+    document.createElement("p");
+
+  emptyMessage.textContent =
+    data.reviews.length === 0
+      ? "No reviews yet"
+      : "No valid reviews available";
+
+  summary.appendChild(emptyRating);
+
+  summary.appendChild(emptyMessage);
+
+  return;
+
+}
+
+/* Calculate average rating */
+
+let total = 0;
+
+const fragment =
+  document.createDocumentFragment();
+
+/* Create safe customer review cards */
+
+validReviews.forEach(review => {
+
+  total += review.rating;
+
+  const card =
+    document.createElement("div");
+
+  card.className = "card";
+
+  /* Customer name */
+
+  const customerName =
+    document.createElement("h3");
+
+  const safeName =
+
+    typeof review.studentName === "string" &&
+
+    review.studentName.trim()
+
+      ? review.studentName.trim()
+
+      : "Anonymous";
+
+  customerName.textContent =
+    "👤 " + safeName;
+
+  /* Customer rating */
+
+  const rating =
+    document.createElement("p");
+
+  rating.style.marginTop = "10px";
+
+  rating.textContent =
+    "⭐ " + review.rating + "/5";
+
+  /* Customer comment */
+
+  const comment =
+    document.createElement("p");
+
+  comment.style.marginTop = "10px";
+
+  comment.style.overflowWrap = "anywhere";
+
+  comment.textContent =
+
+    typeof review.comment === "string"
+
+      ? review.comment
+
+      : "No comment provided.";
+
+  /* Review date */
+
+  const date =
+    document.createElement("p");
+
+  date.style.marginTop = "12px";
+
+  date.style.color = "#94a3b8";
+
+  const reviewDate =
+    new Date(review.createdAt);
+
+  date.textContent =
+
+    review.createdAt &&
+
+    Number.isFinite(reviewDate.getTime())
+
+      ? reviewDate.toLocaleDateString()
+
+      : "Date unavailable";
+
+  /* Assemble review card */
+
+  card.appendChild(customerName);
+
+  card.appendChild(rating);
+
+  card.appendChild(comment);
+
+  card.appendChild(date);
+
+  fragment.appendChild(card);
+
+});
+
+/* Calculate validated average */
+
 const average =
-(total/data.reviews.length).toFixed(1);
 
-summary.innerHTML=`
+  (total / validReviews.length).toFixed(1);
 
-<h2>
+/* Create rating summary */
 
-⭐ ${average}
+const averageHeading =
+  document.createElement("h2");
 
-</h2>
+averageHeading.textContent =
+  "⭐ " + average;
 
-<p>
+const averageLabel =
+  document.createElement("p");
 
-Average Rating
+averageLabel.textContent =
+  "Average Rating";
 
-</p>
+const totalReviews =
+  document.createElement("p");
 
-<p>
+totalReviews.textContent =
+  validReviews.length + " Total Reviews";
 
-${data.reviews.length}
-Total Reviews
+/* Display rating summary */
 
-</p>
+summary.appendChild(averageHeading);
 
-`;
+summary.appendChild(averageLabel);
 
-container.innerHTML=html;
+summary.appendChild(totalReviews);
+
+/* Display customer reviews */
+
+container.replaceChildren(fragment);
 
 }catch(err){
 
